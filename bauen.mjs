@@ -43,8 +43,9 @@ if (start < 0 || reihe.length < start + 14) { console.error(`Für den Abend ${ta
 const nacht = reihe.slice(start, start + 14);
 for (let i = 1; i < nacht.length; i++) if (nacht[i].ms - nacht[i - 1].ms !== 3600000) auffaellig('Lücke in den Stunden der Nacht.');
 
-// Plausibel? Stundenmittel an der Börse liegen fast immer zwischen −20 und 60 ct/kWh.
-for (const r of nacht) if (!Number.isFinite(r.ct) || r.ct < -20 || r.ct > 60) auffaellig(`ungewöhnlicher Preis ${r.ct.toFixed(2)} ct/kWh um ${stunde(r.ms)} Uhr`);
+// Plausibel? Echte Spitzen gehen bis rund 100 ct/kWh (03.12.2026: 99,4 ct je Viertelstunde). Außerhalb −50 … 150 = Datenfehler.
+// (Bis 02.12.2026 lag die Grenze bei 60 ct; an dem Tag blieb der Beitrag deshalb aus.)
+for (const r of nacht) if (!Number.isFinite(r.ct) || r.ct < -50 || r.ct > 150) auffaellig(`ungewöhnlicher Preis ${r.ct.toFixed(2)} ct/kWh um ${stunde(r.ms)} Uhr`);
 
 // günstigste drei Stunden am Stück
 let best = 0, bestSum = Infinity;
@@ -55,7 +56,7 @@ const von = stunde(nacht[best].ms), bis = (stunde(nacht[best + 2].ms) + 1) % 24;
 const unterschied = sofort - guenstig;
 const kwh = 40;
 const euro = (unterschied * kwh) / 100;
-if (euro > 25) auffaellig(`Ersparnis ${euro.toFixed(2)} € für 40 kWh ist ungewöhnlich hoch`);
+if (euro > 50) auffaellig(`Ersparnis ${euro.toFixed(2)} € für 40 kWh ist ungewöhnlich hoch`);
 
 const max = Math.max(...nacht.map((r) => r.ct)), min = Math.min(0, ...nacht.map((r) => r.ct));
 const balken = nacht.map((r, i) => {
@@ -68,6 +69,18 @@ const datum = `${berlin(nacht[0].ms, { weekday: 'long', day: 'numeric', month: '
 const satz = unterschied >= 0.5
   ? `Mit dynamischem Tarif kosten ${kwh} kWh ab ${von} Uhr rund ${komma(euro, 2)} € weniger als um 18 Uhr.`
   : `Heute macht die Uhrzeit kaum einen Unterschied.`;
+// Ein Satz mit Haltung für den Beitragstext (Serie „Strompreis-Alarm“, Gründer-Ja 02.12.2026 über Zentrale -a6).
+const FACH = { 2: 'das Doppelte', 3: 'das Dreifache', 4: 'das Vierfache', 5: 'das Fünffache' };
+function meinung() {
+  if (guenstig < 0) return `Ab ${von} Uhr ist der Börsenpreis heute Nacht negativ.`;
+  if (guenstig < 0.5) return `Ab ${von} Uhr kostet Strom an der Börse heute fast nichts.`;
+  if (unterschied < 0.5) return '';
+  const r = sofort / guenstig;
+  if (r >= 1.95) { const n = Math.round(r); return `Wer um 18 Uhr einsteckt, zahlt an der Börse ${FACH[n] ?? `${n}-mal so viel`} wie ab ${von} Uhr.`; }
+  if (r >= 1.15) return `Wer um 18 Uhr einsteckt, zahlt an der Börse ${Math.round((r - 1) * 100)} % mehr als ab ${von} Uhr.`;
+  return '';
+}
+const haltung = meinung();
 const mark = `<svg xmlns="http://www.w3.org/2000/svg" width="34" height="40" viewBox="0 0 51 60"><path d="M0 0 H15 V34 A8.5 8.5 0 0 0 23.5 42.5 H28 V57.5 H23.5 A23.5 23.5 0 0 1 0 34 Z" fill="#0b1220"/><path d="M51 60 H36 V26 A8.5 8.5 0 0 0 27.5 17.5 H23 V2.5 H27.5 A23.5 23.5 0 0 1 51 26 Z" fill="#0b1220"/></svg>`;
 const schrift = pathToFileURL(join(hier, 'schrift')).href;
 
@@ -114,10 +127,13 @@ const meta = await sharp(pngPfad).metadata();
 if (meta.width !== 1080 || meta.height !== 1350) auffaellig(`Bild hat ${meta.width} x ${meta.height} statt 1080 x 1350`);
 await sharp(pngPfad).flatten({ background: '#eef1f5' }).jpeg({ quality: 92, mozjpeg: true }).toFile(jpgPfad);
 
-const text = `Strom heute Nacht: am günstigsten ${von}–${bis} Uhr, ${komma(guenstig)} ct/kWh an der Börse. ${satz}\n\nBörsenpreis ohne Netzentgelt, Steuern, Abgaben. Daten: ${datei.quelle.replace('.info (Fraunhofer ISE), Daten', ',')}`;
+const fuss = `Börsenpreis ohne Netzentgelt, Steuern, Abgaben. Daten: ${datei.quelle.replace('.info (Fraunhofer ISE), Daten', ',')}`;
+const kopf = `Strom heute Nacht: am günstigsten ${von}–${bis} Uhr, ${komma(guenstig)} ct/kWh an der Börse.`;
+let text = `${kopf} ${haltung || satz}\n\n${fuss}`;
+if ([...text].length > 280) text = `${kopf} ${satz}\n\n${fuss}`;   // zu lang: ohne Haltungssatz wie bisher
 if ([...text].length > 280) auffaellig(`Text hat ${[...text].length} Zeichen, X erlaubt 280`);
 writeFileSync(join(aus, `strom-${tag}.txt`), text, 'utf8');
 
-const kennzahlen = { tag, von, bis, guenstig: +guenstig.toFixed(2), sofort18: +sofort.toFixed(2), unterschied_ct: +unterschied.toFixed(2), euro_40kwh: +euro.toFixed(2), quelle: datei.quelle, stand: datei.stand, bild: `bilder/strom-${tag}.jpg`, text };
+const kennzahlen = { tag, von, bis, guenstig: +guenstig.toFixed(2), sofort18: +sofort.toFixed(2), unterschied_ct: +unterschied.toFixed(2), euro_40kwh: +euro.toFixed(2), haltung, quelle: datei.quelle, stand: datei.stand, bild: `bilder/strom-${tag}.jpg`, text };
 writeFileSync(join(aus, `strom-${tag}.json`), JSON.stringify(kennzahlen, null, 1), 'utf8');
 console.log(JSON.stringify(kennzahlen, null, 1));
