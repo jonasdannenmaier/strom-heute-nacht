@@ -3,6 +3,8 @@
 # Ein Versuch, der nichts zu tun hat (schon gepostet, Preise noch nicht da), endet grün.
 # Rot heißt: nicht gepostet und gemeldet (GitHub schickt dann eine Mail an den Konto-Inhaber).
 # Zeitplan am 26.11.2026 neu angemeldet (die geplanten Läufe waren nach dem Umstellen auf öffentlich nicht angesprungen).
+# Ab 03.12.2026 (Gründer-Ja 02.12. über Zentrale -a6): Liegt morgen eine Viertelstunde bei 50 ct/kWh oder mehr, entsteht
+# zusätzlich ein „Strompreis-Alarm“ als ENTWURF in Buffer (nie automatisch gepostet) plus ein Issue als Hinweis.
 name: Strom heute Nacht
 
 on:
@@ -23,6 +25,7 @@ concurrency:
 
 permissions:
   contents: write
+  issues: write
 
 jobs:
   posten:
@@ -81,3 +84,55 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add gepostet
           git diff --cached --quiet || { git commit -m "Gepostet ${{ steps.schon.outputs.tag }}"; git push; }
+
+      # ---- Strompreis-Alarm (nur Entwurf) ----
+      - name: Alarm schon angelegt?
+        id: alarm_schon
+        if: always() && steps.bauen.outputs.warten != '1'
+        run: |
+          if [ -f "entwuerfe/${{ steps.schon.outputs.tag }}.json" ]; then echo "fertig=1" >> "$GITHUB_OUTPUT"; echo "Alarm-Entwurf schon da."; fi
+
+      - name: Alarm prüfen und Bild bauen
+        id: alarm
+        if: always() && steps.bauen.outputs.warten != '1' && steps.alarm_schon.outputs.fertig != '1'
+        run: |
+          export BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          set +e; node alarm.mjs "${{ steps.schon.outputs.tag }}"; rc=$?; set -e
+          if [ "$rc" -eq 4 ] || [ "$rc" -eq 2 ]; then echo "Kein Alarm (Code $rc)."; exit 0; fi
+          [ "$rc" -eq 0 ] && echo "da=1" >> "$GITHUB_OUTPUT"
+          exit "$rc"
+
+      - name: Alarm-Bild öffentlich ablegen
+        if: always() && steps.alarm.outputs.da == '1'
+        run: |
+          git config user.name "strom-heute-nacht"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git pull --rebase --quiet
+          git add bilder
+          git diff --cached --quiet || { git commit -m "Alarm-Bild ${{ steps.schon.outputs.tag }}"; git push; }
+
+      - name: Alarm-Entwurf in Buffer
+        if: always() && steps.alarm.outputs.da == '1'
+        env:
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          BILD_BASIS: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.ref_name }}
+          TROCKEN: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.trocken != '0' && '1' || '0' }}
+        run: node entwurf.mjs "${{ steps.schon.outputs.tag }}"
+
+      - name: Hinweis als Issue
+        if: always() && steps.alarm.outputs.da == '1' && hashFiles(format('entwuerfe/{0}.json', steps.schon.outputs.tag)) != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          T="${{ steps.schon.outputs.tag }}"
+          node -e "const k=require('./ausgabe/alarm-$T.json'); const fs=require('fs'); fs.writeFileSync('issue.md', 'Strompreis-Alarm als **Entwurf** in Buffer angelegt (nicht gepostet).\n\nPosten: Buffer öffnen → Entwürfe → Beitrag prüfen → teilen.\n\n**Text**\n\n'+k.text.split('\n').map(z=>'> '+z).join('\n')+'\n\n**Bild**: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.ref_name }}/'+k.bild+'\n'); console.log('Strompreis-Alarm '+k.tag+': '+String(k.spitze_ct).replace('.',',')+' ct um '+k.spitze_um+' (Entwurf)')" > titel.txt
+          gh issue create --title "$(cat titel.txt)" --body-file issue.md
+
+      - name: Alarm vermerken
+        if: always() && hashFiles(format('entwuerfe/{0}.json', steps.schon.outputs.tag)) != ''
+        run: |
+          git config user.name "strom-heute-nacht"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git pull --rebase --quiet
+          git add entwuerfe
+          git diff --cached --quiet || { git commit -m "Alarm-Entwurf ${{ steps.schon.outputs.tag }}"; git push; }
