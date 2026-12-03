@@ -70,7 +70,7 @@ const satz = unterschied >= 0.5
   ? `Mit dynamischem Tarif kosten ${kwh} kWh ab ${von} Uhr rund ${komma(euro, 2)} € weniger als um 18 Uhr.`
   : `Heute macht die Uhrzeit kaum einen Unterschied.`;
 // Ein Satz mit Haltung für den Beitragstext (Serie „Strompreis-Alarm“, Gründer-Ja 02.12.2026 über Zentrale -a6).
-const FACH = { 2: 'das Doppelte', 3: 'das Dreifache', 4: 'das Vierfache', 5: 'das Fünffache' };
+const FACH = { 2: 'doppelt so viel', 3: 'dreimal so viel', 4: 'viermal so viel', 5: 'fünfmal so viel' };
 function meinung() {
   if (guenstig < 0) return `Ab ${von} Uhr ist der Börsenpreis heute Nacht negativ.`;
   if (guenstig < 0.5) return `Ab ${von} Uhr kostet Strom an der Börse heute fast nichts.`;
@@ -91,7 +91,8 @@ const html = `<!doctype html><html lang="de"><meta charset="utf-8"><style>
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{width:1080px;height:1350px;overflow:hidden}
 body{background:linear-gradient(180deg,#eef1f5 0%,#e4e9f0 100%);color:#0b1220;font-family:AText,sans-serif;-webkit-font-smoothing:antialiased;padding:84px 84px 0}
-.kicker{font-family:AKicker;font-size:25px;letter-spacing:.16em;color:#5a6478;text-transform:uppercase}
+.kicker{font-family:AKicker;font-size:25px;letter-spacing:.16em;color:#5a6478;text-transform:uppercase;white-space:nowrap}
+.kicker.lang{font-size:23px;letter-spacing:.1em}
 h1{font-family:AHead;font-weight:normal;font-size:104px;line-height:108px;letter-spacing:-3.2px;margin-top:26px}
 h1 b{font-weight:normal;color:#1b4fe0}
 .preis{margin-top:34px;display:flex;align-items:baseline;gap:18px}
@@ -107,7 +108,7 @@ h1 b{font-weight:normal;color:#1b4fe0}
 .marke{display:flex;align-items:center;gap:16px;font-family:ASemi;font-size:36px;letter-spacing:-.6px}
 .quelle{font-size:21px;line-height:28px;color:#5a6478;text-align:right}
 </style><body>
-<div class="kicker">Strom heute Nacht · ${datum}</div>
+<div class="kicker${datum.length > 20 ? ' lang' : ''}">Strom heute Nacht · ${datum}</div>
 <h1>Am günstigsten<br>von <b>${von} bis ${bis} Uhr</b></h1>
 <div class="preis"><strong>${komma(guenstig)}</strong><span>Cent je kWh an der Börse</span></div>
 <div class="karte"><div class="reihe">${balken}</div></div>

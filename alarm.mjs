@@ -41,7 +41,8 @@ const morgen = viertel.filter((q) => q.ms >= fenster[6].ms && q.ms < fenster[28]
 const spitze = morgen.reduce((a, q) => (q.ct > a.ct ? q : a));
 if (!Number.isFinite(spitze.ct) || spitze.ct > 150) { console.error(`AUFFÄLLIG: Spitze ${spitze.ct} ct/kWh unplausibel`); process.exit(3); }
 if (spitze.ct < SCHWELLE_CT) { console.error(`Keine Spitze: höchstens ${komma(spitze.ct)} ct.`); process.exit(4); }
-const teuer = fenster.filter((r) => r.ct >= 0.6 * spitze.ct);
+// Teuer-Fenster nur am Folgetag (ab 0 Uhr): sonst zählt ein teurer Abend heute mit (03.12.2026: „morgen 18–20 Uhr“ statt 7–20 Uhr)
+const teuer = fenster.slice(6).filter((r) => r.ct >= 0.6 * spitze.ct);
 const teuerVon = stunde(teuer[0].ms), teuerBis = (stunde(teuer[teuer.length - 1].ms) + 1) % 24;
 // Kein Vergleich mit früheren Spitzen: Viertelstunde (seit 10/2025) gegen Stundenwerte ist nicht gleichartig (Zentrale -a6, 02.12.2026).
 const vergleich = '';
