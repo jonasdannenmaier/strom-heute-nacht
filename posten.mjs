@@ -35,7 +35,9 @@ const kz = JSON.parse(readFileSync(join(hier, 'ausgabe', `strom-${tag}.json`), '
 if (kz.tag !== tag) auffaellig(`Kennzahlen gehören zu ${kz.tag}, nicht zu ${tag}`);
 if (tag !== istTag(jetzt)) auffaellig(`${tag} ist nicht heute (${istTag(jetzt)}); alte Tage werden nicht nachgepostet`);
 const stundeJetzt = Number(berlin(jetzt, { hour: 'numeric', hourCycle: 'h23' }).replace(/\D/g, ''));
-if (stundeJetzt >= 18) warnOderStopp(`schon ${stundeJetzt} Uhr; nach 18 Uhr ist der Beitrag zu spät`);
+// Nach 18 Uhr nur mit SPAET=1 (Lauf von Hand, Eingabe „spaet“) und höchstens bis 21:59 Uhr.
+const SPAET = process.env.SPAET === '1';
+if (stundeJetzt >= 18 && !(SPAET && stundeJetzt < 22)) warnOderStopp(`schon ${stundeJetzt} Uhr; nach 18 Uhr ist der Beitrag zu spät`);
 
 const wochentag = berlin(jetzt, { weekday: 'short' }); // Mo., Di., Mi., …
 const mitInstagram = /^(Mo|Mi|Fr)/.test(wochentag);

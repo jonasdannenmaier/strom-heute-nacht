@@ -16,6 +16,9 @@ on:
       trocken:
         description: '1 = Probelauf (nichts posten), 0 = echt posten'
         default: '1'
+      spaet:
+        description: '1 = auch nach 18 Uhr posten (nur von Hand, bis 21:59 Uhr)'
+        default: '0'
 
 concurrency:
   group: strom-heute-nacht
@@ -72,6 +75,7 @@ jobs:
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
           BILD_BASIS: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.ref_name }}
           TROCKEN: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.trocken != '0' && '1' || '0' }}
+          SPAET: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.spaet == '1' && '1' || '0' }}
         run: node posten.mjs "${{ steps.schon.outputs.tag }}"
 
       - name: Gepostet vermerken
