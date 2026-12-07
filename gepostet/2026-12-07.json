@@ -1,0 +1,25 @@
+{
+ "tag": "2026-12-07",
+ "bild": "https://raw.githubusercontent.com/jonasdannenmaier/strom-heute-nacht/main/bilder/strom-2026-12-07.jpg",
+ "kennzahlen": {
+  "von": 2,
+  "bis": 5,
+  "guenstig": 16.35,
+  "euro_40kwh": 9.43,
+  "quelle": "Bundesnetzagentur | SMARD.de"
+ },
+ "beitraege": [
+  {
+   "wo": "x",
+   "id": "6b16bd42d0861ec56401d188",
+   "dueAt": "2026-12-07T14:05:54.523Z",
+   "status": "error"
+  },
+  {
+   "wo": "instagram",
+   "id": "6b16bd433eda5ce76113e2bc",
+   "dueAt": "2026-12-07T17:05:00.000Z",
+   "status": "scheduled"
+  }
+ ]
+}
